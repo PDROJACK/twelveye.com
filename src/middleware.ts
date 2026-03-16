@@ -26,6 +26,7 @@ export async function middleware(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
   const isPublic =
+    pathname === "/" ||
     pathname === "/login" ||
     pathname === "/landing" ||
     pathname.startsWith("/blog");
@@ -35,9 +36,9 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
-  // Redirect authenticated users away from /login
-  if (user && pathname === "/login") {
-    return NextResponse.redirect(new URL("/", request.url));
+  // Redirect authenticated users away from login/landing to dashboard
+  if (user && (pathname === "/login" || pathname === "/")) {
+    return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 
   return response;
