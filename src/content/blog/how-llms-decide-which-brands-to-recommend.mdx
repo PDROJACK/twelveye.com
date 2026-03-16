@@ -1,0 +1,110 @@
+---
+title: "How LLMs Decide Which Brands to Recommend"
+description: "When ChatGPT recommends a product, it's not random and it's not a paid placement. Here's the actual mechanism behind why some brands appear in AI answers and others don't."
+date: "2026-03-12"
+category: "GEO"
+readingTime: "8 min read"
+---
+
+If you ask ChatGPT "what's the best project management tool for remote teams?" it will confidently name 3-5 products. Notion, Linear, Asana, maybe Monday.com. If your product isn't on that list, you might wonder: why them and not us?
+
+It's not a paid placement. It's not pure randomness. There's a mechanism — and understanding it is the first step to changing the outcome.
+
+---
+
+## Two kinds of LLM knowledge
+
+To understand how brand recommendations work, you first need to understand that LLMs have two kinds of knowledge:
+
+**Parametric knowledge** is baked into the model's weights during training. It's everything the model "knows" from having read vast amounts of text before a cutoff date. This knowledge is static — it doesn't update when you publish a new blog post.
+
+**Retrieved knowledge** is fetched in real time. Tools like Perplexity, ChatGPT with Search, and Gemini with Google integration can retrieve live web content before generating a response. This is more current but more selective — only the top retrieved documents influence the answer.
+
+Most AI product recommendations blend both. Even retrieval-augmented systems fall back on parametric knowledge when retrieved sources are thin or ambiguous.
+
+---
+
+## What gets encoded in parametric knowledge
+
+During pre-training, LLMs process enormous quantities of text: web pages, forums, articles, documentation, reviews, social media. From this, they build statistical associations between concepts.
+
+When the model sees thousands of documents describing Notion as a "flexible workspace for teams" and "good for remote collaboration," it encodes that association. When a user later asks about tools for remote teams, Notion is a statistically likely response.
+
+Three things determine how strongly your brand is encoded:
+
+**Volume.** How many documents mention your brand in relevant contexts? A product mentioned in 50 Reddit threads, 3 review sites, 2 comparison articles, and a few blog posts is better represented than one with a single high-quality page.
+
+**Consistency.** When multiple sources describe your product using the same language — the same category, the same use case, the same strengths — LLMs register it as reliable. Inconsistent descriptions (some sources call you a "project management tool," others call you a "team OS") create weaker associations.
+
+**Association with the right queries.** It's not enough to be mentioned a lot. You need to be mentioned *in connection with the questions your customers are asking*. A brand that appears in "best CRM for sales teams" discussions has a different association than one that appears in generic "CRM software" lists.
+
+---
+
+## How retrieval changes the picture
+
+For retrieval-based systems, the mechanism is more transparent. The model:
+
+1. Reformulates your query into search terms
+2. Retrieves the top N documents from the web
+3. Reads those documents and synthesizes an answer
+4. Attributes claims to source URLs (in Perplexity's case)
+
+What appears in the answer reflects what appears in the retrieved documents. If the documents that rank for your customers' questions mention Competitor A repeatedly and you rarely, the answer will reflect that.
+
+This means **traditional SEO signals matter for AEO** — but only for retrieval-based tools, and only for the queries that trigger retrieval. For knowledge-based models answering from parametric memory, SEO rankings don't translate directly.
+
+Practically: ranking on page 1 for "best CRM for agencies" helps your Perplexity visibility. It doesn't automatically help your Claude visibility.
+
+---
+
+## Why different LLMs give different answers
+
+Ask the same product question to ChatGPT, Claude, and Gemini. You'll often get different brand recommendations. This surprises people but makes perfect sense once you understand the mechanism.
+
+**Different training data.** Each model was trained on a different dataset, with different cutoffs, different source weightings, and different amounts of web content. A brand that was heavily discussed on sites indexed by OpenAI's training pipeline may not be well-represented in Anthropic's.
+
+**Different retrieval sources.** ChatGPT with Search uses Bing. Gemini uses Google Search. Perplexity uses its own index. The same query retrieves different documents depending on each platform's index, ranking algorithm, and crawl coverage.
+
+**Different instruction tuning.** Fine-tuning shapes how models respond to questions. A model trained to be cautious may hedge recommendations. One trained to be helpful may give more concrete lists. The same underlying knowledge produces different output styles.
+
+**Different recency.** Models update on different schedules. A brand that launched 18 months ago may be well-represented in one model's training data but absent from another's if it was trained earlier.
+
+This is why tracking your visibility *across* LLMs matters. Being mentioned by ChatGPT but invisible to Claude means you're missing a substantial segment of the market.
+
+---
+
+## The compounding mechanics
+
+Brand recommendations aren't static. They shift as the web changes — and they compound.
+
+When an LLM recommends a product, some users try it. Some of those users leave reviews, write about their experience, mention it in forums, recommend it to colleagues. That organic activity generates more web content, which feeds back into the signals that cause future LLM recommendations.
+
+Brands that appear in AI answers are building a position that gets harder to displace over time. Brands that are invisible remain invisible — not because they're worse, but because the feedback loop hasn't started for them.
+
+Conversely, if your AI visibility *drops* — a competitor starts dominating, or a retraining cycle de-weights older content — you may not notice for weeks. By the time you realize your brand has been edged out of AI recommendations, the competitor's compounding advantage is already in motion.
+
+---
+
+## What you can actually influence
+
+Given the mechanism, what levers exist?
+
+**Coverage breadth.** Being mentioned across many types of sources (editorial, community, review platforms, documentation, comparisons) is more valuable than deep coverage on a single domain. LLMs form stronger associations from consensus across independent sources.
+
+**Language precision.** The words used to describe your product matter. If you want to appear when users ask about "CRM for sales teams," your product needs to be described as a "CRM for sales teams" across multiple sources — not just on your own website. Align your messaging, ensure reviewers use accurate language, and participate in conversations where your category is being discussed.
+
+**Community presence.** Reddit, Hacker News, Indie Hackers, and niche forums are heavily indexed by both search engines and LLM training pipelines. Authentic presence in these communities — not spam, but genuinely useful participation — builds the kind of associations that show up in AI recommendations.
+
+**Competitive framing.** When your product is discussed in comparisons — "Notion vs. Coda," "[Your Brand] vs. Competitor X" — LLMs learn to group you with those competitors. Getting into the comparison conversation is an AEO signal, not just a sales enablement one.
+
+**Monitoring for changes.** Model behavior shifts with retraining, RAG updates, and changes in what sources get indexed. The only way to know whether your visibility is improving or declining is to track it systematically — same questions, across multiple LLMs, over time. Without that data, you're optimizing blind.
+
+---
+
+## The practical implication
+
+Most marketing teams spend their time optimizing what happens *after* someone discovers them. GEO and AEO are about the moment *before* discovery — the AI-assisted research phase that increasingly determines which products make it onto a buyer's consideration list at all.
+
+If your brand doesn't appear in that phase, it doesn't matter how good your landing page converts.
+
+Understanding how LLMs recommend products is the first step. Measuring where you stand is the second. Acting on that data — improving coverage, fixing association gaps, monitoring competitor movements — is how you build lasting AI visibility.
