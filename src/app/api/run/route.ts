@@ -7,20 +7,43 @@
 //       ▼
 //  for each question:
 //       │
-//       ├─► OpenAI call ──► llm_raw_responses (immutable)
-//       │                          │
-//       └────────────────────────► parser (gpt-4o-mini) + hallucination guard
-//                                          │
-//                                          ▼
-//                                  llm_parsed_responses
+//       ├─► ChatGPT call ──┐
+//       ├─► Gemini call ───┤
+//       ├─► Claude call ───┼──► llm_raw_responses (immutable)
+//       └─► Perplexity ───┘          │
+//                                    ▼
+//                         parser (gpt-4o) + hallucination guard (cleanText)
+//                                    │
+//                                    ▼
+//                           llm_parsed_responses
 //
 //  all parsed mentions ──► scorer ──► visibility_scores
 
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { openaiAdapter } from "@/lib/llm/openai";
+import { getSupabaseAdmin, getUser } from "@/lib/supabase/server";
+import { chatgptWebAdapter } from "@/lib/llm/chatgpt-web";
+import { geminiAdapter } from "@/lib/llm/gemini";
+import { claudeWebAdapter } from "@/lib/llm/claude-web";
+import { perplexityAdapter } from "@/lib/llm/perplexity";
+import type { LLMAdapter } from "@/lib/llm/types";
 import { extractMentions } from "@/lib/parser";
 import { calculateScore, SCORE_FORMULA_VERSION } from "@/lib/scorer";
+
+const ALL_ADAPTERS: LLMAdapter[] = [
+  chatgptWebAdapter,
+  geminiAdapter,
+  claudeWebAdapter,
+  perplexityAdapter,
+];
+
+// Filter adapters by ENABLED_LLMS env var (comma-separated provider names).
+// If unset, all adapters run.
+function getEnabledAdapters(): LLMAdapter[] {
+  const raw = process.env.ENABLED_LLMS;
+  if (!raw) return ALL_ADAPTERS;
+  const enabled = new Set(raw.split(",").map((s) => s.trim().toLowerCase()));
+  return ALL_ADAPTERS.filter((a) => enabled.has(a.provider));
+}
 
 const LLM_PROMPT = (question: string) =>
   `Please answer the following question thoroughly and helpfully:\n\n${question}`;
@@ -51,6 +74,25 @@ export async function POST(request: NextRequest) {
   const today = new Date().toISOString().split("T")[0];
   const competitorNames = (brand.competitors ?? []).map((c: { name: string }) => c.name);
 
+  // Rate limit: 1 run per day per account (exempt: pdthedev@gmail.com)
+  const user = await getUser();
+  const unlimitedEmails = (process.env.UNLIMITED_RUN_EMAILS ?? "").split(",").map(s => s.trim()).filter(Boolean);
+  if (!unlimitedEmails.includes(user?.email ?? "")) {
+    const { data: existingRun } = await db
+      .from("daily_runs")
+      .select("id")
+      .eq("brand_id", brand.id)
+      .eq("run_date", today)
+      .maybeSingle();
+
+    if (existingRun) {
+      return NextResponse.json(
+        { error: "Daily run limit reached. Only 1 run per day is allowed." },
+        { status: 429 }
+      );
+    }
+  }
+
   // Create or fetch today's run (idempotent — unique constraint on brand_id + run_date)
   const { data: run, error: runError } = await db
     .from("daily_runs")
@@ -67,64 +109,81 @@ export async function POST(request: NextRequest) {
 
   const allMentions: Array<{ mention: Awaited<ReturnType<typeof extractMentions>> }> = [];
 
-  // Process each question
+  const adapters = getEnabledAdapters();
+
+  // Process each question across enabled LLMs
   for (const question of brand.questions) {
-    try {
-      // 1. Call LLM
-      const llmResponse = await openaiAdapter.call(LLM_PROMPT(question.text));
+    // Fan out to all enabled adapters in parallel
+    const adapterResults = await Promise.allSettled(
+      adapters.map(async (adapter) => {
+        // 1. Call LLM
+        const llmResponse = await adapter.call(LLM_PROMPT(question.text));
 
-      // 2. Store raw response (immutable)
-      const { data: rawRecord, error: rawError } = await db
-        .from("llm_raw_responses")
-        .upsert(
-          {
-            run_id: run.id,
-            question_id: question.id,
-            llm_provider: llmResponse.provider,
-            llm_model: llmResponse.model,
-            llm_model_version: llmResponse.modelVersion,
-            raw_text: llmResponse.rawText,
-          },
-          { onConflict: "run_id,question_id,llm_provider,llm_model" }
-        )
-        .select()
-        .single();
+        // 2. Store raw response (immutable)
+        const { data: rawRecord, error: rawError } = await db
+          .from("llm_raw_responses")
+          .upsert(
+            {
+              run_id: run.id,
+              question_id: question.id,
+              llm_provider: llmResponse.provider,
+              llm_model: llmResponse.model,
+              llm_model_version: llmResponse.modelVersion,
+              raw_text: llmResponse.rawText,
+            },
+            { onConflict: "run_id,question_id,llm_provider,llm_model" }
+          )
+          .select()
+          .single();
 
-      if (rawError || !rawRecord) {
-        console.error("[run] failed to store raw response", { rawError, questionId: question.id });
-        continue;
-      }
+        if (rawError || !rawRecord) {
+          console.error("[run] failed to store raw response", {
+            rawError,
+            questionId: question.id,
+            provider: llmResponse.provider,
+          });
+          return;
+        }
 
-      // 3. Parse: extract mentions + apply hallucination guard
-      const mention = await extractMentions(
-        llmResponse.rawText,
-        brand.name,
-        competitorNames
-      );
-
-      // 4. Store parsed response (re-writable on parser updates)
-      const { error: parsedError } = await db
-        .from("llm_parsed_responses")
-        .upsert(
-          {
-            raw_response_id: rawRecord.id,
-            brand_mentioned: mention.brandMentioned,
-            hallucination_override: mention.hallucinationOverride,
-            sentiment: mention.sentiment,
-            position: mention.position,
-            quote: mention.quote,
-            competitor_mentions: mention.competitorMentions,
-          },
-          { onConflict: "raw_response_id" }
+        // 3. Parse: extract mentions + apply hallucination guard on cleanText
+        const mention = await extractMentions(
+          llmResponse.rawText,
+          llmResponse.cleanText,
+          brand.name,
+          competitorNames
         );
 
-      if (parsedError) {
-        console.error("[run] failed to store parsed response", { parsedError });
-      }
+        // 4. Store parsed response (re-writable on parser updates)
+        const { error: parsedError } = await db
+          .from("llm_parsed_responses")
+          .upsert(
+            {
+              raw_response_id: rawRecord.id,
+              brand_mentioned: mention.brandMentioned,
+              hallucination_override: mention.hallucinationOverride,
+              sentiment: mention.sentiment,
+              position: mention.position,
+              quote: mention.quote,
+              competitor_mentions: mention.competitorMentions,
+            },
+            { onConflict: "raw_response_id" }
+          );
 
-      allMentions.push({ mention });
-    } catch (err) {
-      console.error("[run] error processing question", { questionId: question.id, err });
+        if (parsedError) {
+          console.error("[run] failed to store parsed response", { parsedError });
+        }
+
+        return mention;
+      })
+    );
+
+    // Collect successful mentions
+    for (const result of adapterResults) {
+      if (result.status === "fulfilled" && result.value) {
+        allMentions.push({ mention: result.value });
+      } else if (result.status === "rejected") {
+        console.error("[run] adapter error", { questionId: question.id, reason: result.reason });
+      }
     }
   }
 

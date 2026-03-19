@@ -96,7 +96,7 @@ async function runBrand(
 
       // 3. Parse mentions
       log("info", `    → Parsing mentions for "${brand.name}"...`);
-      const mention = await extractMentions(llmResponse.rawText, brand.name, competitorNames);
+      const mention = await extractMentions(llmResponse.rawText, llmResponse.cleanText, brand.name, competitorNames);
       log("info", `    ✓ Parsed — mentioned=${mention.brandMentioned} sentiment=${mention.sentiment ?? "n/a"} position=${mention.position ?? "n/a"}`);
 
       if (mention.hallucinationOverride) {

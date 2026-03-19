@@ -72,6 +72,9 @@ export default function SetupPage() {
   const [questions, setQuestions] = useState<string[]>(["", "", ""]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggestError, setSuggestError] = useState<string | null>(null);
+  const [businessSummary, setBusinessSummary] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -106,6 +109,44 @@ export default function SetupPage() {
     }
 
     router.push(`/?brandId=${data.brand!.id}&new=1`);
+  };
+
+  const handleSuggestQuestions = async () => {
+    if (!domain.trim()) return;
+    setSuggesting(true);
+    setSuggestError(null);
+    setBusinessSummary(null);
+    try {
+      const res = await fetch("/api/suggest-questions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: domain }),
+      });
+      const data = await res.json() as { businessSummary?: string; questions?: string[]; competitors?: string[]; error?: string };
+      if (!res.ok || !data.questions) {
+        setSuggestError(data.error ?? "Failed to suggest questions.");
+      } else {
+        setBusinessSummary(data.businessSummary ?? null);
+        // Merge suggested questions, replacing empty slots first
+        setQuestions((prev) => {
+          const filled = prev.filter((q) => q.trim());
+          const merged = [...filled, ...data.questions!];
+          return merged.slice(0, Math.max(merged.length, 5));
+        });
+        // Merge suggested competitors, replacing empty slots first
+        if (data.competitors?.length) {
+          setCompetitors((prev) => {
+            const filled = prev.filter((c) => c.trim());
+            const merged = [...filled, ...data.competitors!];
+            return merged.slice(0, Math.max(merged.length, 5));
+          });
+        }
+      }
+    } catch {
+      setSuggestError("Network error. Please try again.");
+    } finally {
+      setSuggesting(false);
+    }
   };
 
   const filledQuestions = questions.filter((q) => q.trim()).length;
@@ -161,7 +202,7 @@ export default function SetupPage() {
             {
               step: "02",
               title: "Questions",
-              body: "The questions your customers ask before buying. E.g. \"What is the best CRM for startups?\"",
+              body: "The questions your customers ask before buying. Enter your domain and click \"Suggest Questions\" to auto-generate 5 relevant ones.",
             },
             {
               step: "03",
@@ -217,15 +258,57 @@ export default function SetupPage() {
               />
             </Field>
 
-            <Field label="WEBSITE DOMAIN" hint="OPTIONAL">
-              <input
-                type="text"
-                value={domain}
-                onChange={(e) => setDomain(e.target.value)}
-                placeholder="acme.com"
-                className="terminal-input"
-                style={inputStyle}
-              />
+            <Field label="WEBSITE DOMAIN" hint="OPTIONAL — SUGGESTS QUESTIONS & COMPETITORS">
+              <div style={{ display: "flex", gap: 0 }}>
+                <input
+                  type="text"
+                  value={domain}
+                  onChange={(e) => {
+                    setDomain(e.target.value);
+                    setSuggestError(null);
+                    setBusinessSummary(null);
+                  }}
+                  placeholder="acme.com"
+                  className="terminal-input"
+                  style={{ ...inputStyle, flex: 1 }}
+                />
+                <button
+                  type="button"
+                  onClick={handleSuggestQuestions}
+                  disabled={!domain.trim() || suggesting}
+                  style={{
+                    fontFamily: FONT_MONO,
+                    fontSize: 11,
+                    letterSpacing: "0.08em",
+                    background: (!domain.trim() || suggesting) ? C.panel : C.text,
+                    color: (!domain.trim() || suggesting) ? C.dim : "#000",
+                    border: `1px solid ${C.border}`,
+                    borderLeft: "none",
+                    padding: "0 16px",
+                    cursor: (!domain.trim() || suggesting) ? "not-allowed" : "pointer",
+                    whiteSpace: "nowrap",
+                    transition: "all 150ms ease-in-out",
+                    flexShrink: 0,
+                  }}
+                >
+                  {suggesting ? "ANALYZING..." : "SUGGEST QUESTIONS"}
+                </button>
+              </div>
+              {suggestError && (
+                <div style={{ fontFamily: FONT_MONO, fontSize: 10, color: C.dim, marginTop: 6, letterSpacing: "0.04em" }}>
+                  ERROR: {suggestError.toUpperCase()}
+                </div>
+              )}
+              {businessSummary && (
+                <div style={{
+                  fontFamily: FONT_MONO, fontSize: 10, color: C.muted,
+                  marginTop: 8, padding: "8px 12px",
+                  border: `1px solid ${C.border}`, background: C.panel,
+                  letterSpacing: "0.02em", lineHeight: 1.6,
+                }}>
+                  <span style={{ color: C.dim }}>DETECTED: </span>{businessSummary}
+                </div>
+              )}
             </Field>
 
             {/* Questions */}

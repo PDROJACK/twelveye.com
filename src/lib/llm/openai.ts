@@ -13,6 +13,7 @@ export const openaiAdapter: LLMAdapter = {
   model: process.env.AZURE_OPENAI_DEPLOYMENT ?? "gpt-4.1",
 
   async call(prompt: string): Promise<LLMResponse> {
+    const start = Date.now();
     const deployment = process.env.AZURE_OPENAI_DEPLOYMENT ?? "gpt-4.1";
     const response = await getClient().chat.completions.create({
       model: deployment,
@@ -28,6 +29,8 @@ export const openaiAdapter: LLMAdapter = {
       model: deployment,
       modelVersion,
       rawText,
+      cleanText: rawText,
+      latencyMs: Date.now() - start,
     };
   },
 };

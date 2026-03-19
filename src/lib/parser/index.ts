@@ -29,14 +29,14 @@ interface ParserLLMOutput {
 // This is the final step — runs after the parser LLM responds.
 function applyHallucinationGuard(
   parserOutput: ParserLLMOutput,
-  rawText: string,
+  cleanText: string, // preprocessed by adapter (citations stripped, markdown stripped)
   brandName: string
 ): { brandMentioned: boolean; hallucinationOverride: boolean } {
   if (!parserOutput.brand_mentioned) {
     return { brandMentioned: false, hallucinationOverride: false };
   }
 
-  const mentionedInRaw = rawText
+  const mentionedInRaw = cleanText
     .toLowerCase()
     .includes(brandName.toLowerCase());
 
@@ -54,6 +54,7 @@ function applyHallucinationGuard(
 
 export async function extractMentions(
   rawText: string,
+  cleanText: string, // preprocessed by adapter — used for hallucination guard
   brandName: string,
   competitorNames: string[]
 ): Promise<ParsedMention> {
@@ -102,7 +103,7 @@ Return a JSON object (no markdown, no explanation) with exactly these fields:
   // Apply hallucination guard as the final step before returning
   const { brandMentioned, hallucinationOverride } = applyHallucinationGuard(
     parserOutput,
-    rawText,
+    cleanText,
     brandName
   );
 

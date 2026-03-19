@@ -1,36 +1,42 @@
 /**
- * ChatGPT Web adapter — uses OpenAI Responses API with web_search_preview.
- * This is functionally identical to consumer ChatGPT (GPT-4o + live web search).
- * Scales to any number of customers with no session management.
+ * ChatGPT adapter — Azure OpenAI deployment via chat completions.
+ * Reflects what serious B2B buyers see on ChatGPT Plus.
  *
- * Requires OPENAI_API_KEY (direct OpenAI, not Azure — Responses API is not on Azure yet).
+ * Requires AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY, AZURE_OPENAI_DEPLOYMENT.
  */
 import OpenAI from "openai";
 import type { LLMAdapter, LLMResponse } from "./types";
 
 function getClient() {
-  return new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+  return new OpenAI({
+    baseURL: process.env.AZURE_OPENAI_ENDPOINT,
+    apiKey: process.env.AZURE_OPENAI_API_KEY,
+  });
 }
 
+const DEPLOYMENT = process.env.AZURE_OPENAI_DEPLOYMENT ?? "gpt-4.1";
+
 export const chatgptWebAdapter: LLMAdapter = {
-  provider: "chatgpt-consumer",
-  model: "gpt-4o",
+  provider: "chatgpt",
+  model: DEPLOYMENT,
 
   async call(prompt: string): Promise<LLMResponse> {
-    const response = await getClient().responses.create({
-      model: "gpt-4o",
-      tools: [{ type: "web_search_preview" }],
-      input: prompt,
+    const start = Date.now();
+
+    const response = await getClient().chat.completions.create({
+      model: DEPLOYMENT,
+      messages: [{ role: "user", content: prompt }],
     });
 
-    const rawText = response.output_text ?? "";
-    const modelVersion = response.model ?? null;
+    const rawText = response.choices[0].message.content ?? "";
 
     return {
-      provider: "chatgpt-consumer",
-      model: "gpt-4o",
-      modelVersion,
+      provider: "chatgpt",
+      model: DEPLOYMENT,
+      modelVersion: response.model ?? null,
       rawText,
+      cleanText: rawText,
+      latencyMs: Date.now() - start,
     };
   },
 };

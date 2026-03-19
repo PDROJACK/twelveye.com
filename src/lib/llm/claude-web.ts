@@ -1,6 +1,6 @@
 /**
- * Claude Web adapter — uses Anthropic API with built-in web_search tool.
- * Simulates what a user sees on claude.ai (web-grounded responses).
+ * Claude adapter — claude-sonnet-4-6 via messages API (training data, no web search).
+ * Reflects what most Claude.ai free users see (broadest consumer base).
  *
  * Requires ANTHROPIC_API_KEY.
  */
@@ -12,29 +12,28 @@ function getClient() {
 }
 
 export const claudeWebAdapter: LLMAdapter = {
-  provider: "claude-consumer",
-  model: "claude-opus-4-5",
+  provider: "claude",
+  model: "claude-sonnet-4-6",
 
   async call(prompt: string): Promise<LLMResponse> {
+    const start = Date.now();
+
     const response = await getClient().messages.create({
-      model: "claude-opus-4-5",
+      model: "claude-sonnet-4-6",
       max_tokens: 1024,
-      tools: [{ type: "web_search_20250305", name: "web_search" }],
       messages: [{ role: "user", content: prompt }],
     });
 
-    // Extract all text blocks from the response (web search results are inline)
-    const rawText = response.content
-      .filter((block): block is Anthropic.TextBlock => block.type === "text")
-      .map((block) => block.text)
-      .join("\n")
-      .trim();
+    const rawText =
+      response.content[0].type === "text" ? response.content[0].text : "";
 
     return {
-      provider: "claude-consumer",
-      model: "claude-opus-4-5",
+      provider: "claude",
+      model: "claude-sonnet-4-6",
       modelVersion: response.model ?? null,
       rawText,
+      cleanText: rawText, // Claude output is clean — no preprocessing needed
+      latencyMs: Date.now() - start,
     };
   },
 };

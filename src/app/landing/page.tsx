@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { WaitlistForm } from "./WaitlistForm";
 
 // ─── Design tokens ────────────────────────────────────────────────────────────
 
@@ -60,12 +61,7 @@ function GlobalStyles() {
         100% { background-position: 40px 40px; }
       }
 
-      .scanline-el {
-        position: fixed; left: 0; width: 100%; height: 2px;
-        background: linear-gradient(90deg, transparent, ${C.cyan}80, transparent);
-        animation: scanline 10s linear infinite;
-        z-index: 9999; pointer-events: none;
-      }
+      .scanline-el { display: none; }
 
       .float-a { animation: float-a 6s ease-in-out infinite; }
       .float-b { animation: float-b 7s ease-in-out infinite 0.5s; }
@@ -226,14 +222,14 @@ function Nav() {
           </a>
         ))}
       </div>
-      <Link href="/setup" className="cta-primary" style={{
+      <a href="#waitlist" className="cta-primary" style={{
         background: C.text, color: "#000", padding: "7px 18px",
         fontFamily: F.mono, fontSize: 11, fontWeight: 700,
         letterSpacing: "0.08em", textDecoration: "none",
         transition: "opacity 150ms ease",
       }}>
-        GET STARTED
-      </Link>
+        JOIN WAITLIST
+      </a>
     </nav>
   );
 }
@@ -286,19 +282,14 @@ function Hero() {
           </p>
 
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <Link href="/setup" className="cta-primary" style={{
-              background: C.text, color: "#000", padding: "12px 28px",
-              fontFamily: F.mono, fontSize: 12, fontWeight: 700,
-              letterSpacing: "0.08em", textDecoration: "none",
-              transition: "opacity 150ms ease",
-            }}>
-              START TRACKING FREE
-            </Link>
+            <WaitlistForm style={{ width: 380 }} />
             <a href="#how-it-works" className="cta-glass glass-card" style={{
+              display: "inline-block",
               border: `1px solid ${C.cyan}40`,
               color: C.cyan, padding: "11px 24px",
               fontFamily: F.mono, fontSize: 12, letterSpacing: "0.08em",
               textDecoration: "none", transition: "background 200ms cubic-bezier(0.16,1,0.3,1)",
+              whiteSpace: "nowrap",
             }}>
               HOW IT WORKS →
             </a>
@@ -551,6 +542,178 @@ function Features() {
   );
 }
 
+// ─── Sample Report ────────────────────────────────────────────────────────────
+
+function SampleReport() {
+  const questions = [
+    {
+      text: "What's the best CRM for remote sales teams?",
+      responses: [
+        { llm: "ChatGPT",    model: "gpt-4o",              mentioned: true,  sentiment: "POSITIVE", pos: "#2", quote: "Acme CRM stands out for remote teams with its async pipeline tools…" },
+        { llm: "Claude",     model: "claude-sonnet-4-6",   mentioned: true,  sentiment: "POSITIVE", pos: "#1", quote: "Acme CRM is widely regarded as the top choice for distributed sales teams…" },
+        { llm: "Gemini",     model: "gemini-2.5-flash",    mentioned: false, sentiment: null,       pos: null, quote: null },
+        { llm: "Perplexity", model: "sonar-pro",           mentioned: true,  sentiment: "NEUTRAL",  pos: "#4", quote: "Acme CRM offers solid remote features, though some find pricing steep." },
+      ],
+    },
+    {
+      text: "Which CRM integrates best with Slack and Notion?",
+      responses: [
+        { llm: "ChatGPT",    model: "gpt-4o",            mentioned: true,  sentiment: "POSITIVE", pos: "#1", quote: "Acme CRM's native Slack and Notion integrations are best-in-class…" },
+        { llm: "Claude",     model: "claude-sonnet-4-6", mentioned: false, sentiment: null,       pos: null, quote: null },
+        { llm: "Gemini",     model: "gemini-2.5-flash",  mentioned: true,  sentiment: "NEUTRAL",  pos: "#3", quote: "Acme CRM has decent integrations but the setup can be complex." },
+        { llm: "Perplexity", model: "sonar-pro",         mentioned: true,  sentiment: "POSITIVE", pos: "#2", quote: "For Slack + Notion users, Acme CRM is a natural fit." },
+      ],
+    },
+  ];
+
+  const sentColor = (s: string | null) =>
+    s === "POSITIVE" ? C.lime : s === "NEGATIVE" ? "#E05252" : C.muted;
+
+  return (
+    <section id="sample-report" style={{ borderTop: `1px solid ${C.border}`, position: "relative", overflow: "hidden" }}>
+      {/* Atmosphere */}
+      <div aria-hidden="true" style={{
+        position: "absolute", inset: 0, pointerEvents: "none",
+        background: `radial-gradient(ellipse 70% 50% at 50% 50%, ${C.cyan}07 0%, transparent 70%)`,
+      }} />
+
+      <div style={{ maxWidth: 1400, margin: "0 auto", padding: "100px 40px", position: "relative" }}>
+        <div style={{ fontFamily: F.mono, fontSize: 10, color: C.cyan, letterSpacing: "0.2em", marginBottom: 20, display: "flex", alignItems: "center", gap: 8 }}>
+          <span style={{ display: "inline-block", width: 20, height: 1, background: C.cyan }} />
+          SAMPLE REPORT
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 48, alignItems: "start", marginBottom: 48 }}>
+          <div>
+            <h2 style={{
+              fontFamily: F.display, fontSize: "clamp(28px, 4vw, 52px)",
+              fontWeight: 900, textTransform: "uppercase", color: C.text,
+              lineHeight: 0.95, letterSpacing: "-0.025em", marginBottom: 20,
+            }}>
+              See exactly what<br />
+              <span style={{ color: C.cyan, textShadow: `0 0 40px ${C.cyan}60` }}>you&apos;ll receive.</span>
+            </h2>
+            <p style={{ fontFamily: F.sans, fontSize: 15, color: C.muted, lineHeight: 1.7, maxWidth: 420 }}>
+              Every run produces a structured breakdown — per question, per LLM. You see the exact quote used,
+              sentiment, and where you ranked in the recommendation order.
+            </p>
+          </div>
+          {/* Aggregate metrics */}
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 1, background: C.border, border: `1px solid ${C.border}` }}>
+            {[
+              { label: "VISIBILITY SCORE", value: "71",    color: C.lime    },
+              { label: "MENTION RATE",     value: "62.5%", color: C.cyan    },
+              { label: "SENTIMENT SCORE",  value: "84",    color: C.lime    },
+              { label: "SHARE OF VOICE",   value: "28%",   color: C.magenta },
+            ].map((m, i) => (
+              <div key={m.label} className="glass-card" style={{
+                padding: "18px 20px",
+                borderRight: i % 2 === 0 ? `1px solid ${C.border}` : undefined,
+                borderBottom: i < 2 ? `1px solid ${C.border}` : undefined,
+              }}>
+                <div style={{ fontFamily: F.mono, fontSize: 9, color: C.muted, letterSpacing: "0.15em", marginBottom: 8 }}>{m.label}</div>
+                <div style={{ fontFamily: F.mono, fontSize: 28, fontWeight: 700, color: m.color, letterSpacing: "-0.02em", lineHeight: 1, textShadow: `0 0 20px ${m.color}50` }}>{m.value}</div>
+                <div style={{ fontFamily: F.mono, fontSize: 9, color: C.dim, marginTop: 6, letterSpacing: "0.1em" }}>ACME CRM · 4 LLMS · 5 QUESTIONS</div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Question breakdown */}
+        <div style={{ border: `1px solid ${C.border}`, background: C.panel, fontFamily: F.mono }}>
+          {/* Window chrome */}
+          <div style={{ height: 36, borderBottom: `1px solid ${C.border}`, display: "flex", alignItems: "center", padding: "0 14px", gap: 6 }}>
+            <div style={{ width: 7, height: 7, borderRadius: "50%", background: C.dim }} />
+            <div style={{ width: 7, height: 7, borderRadius: "50%", background: C.dim }} />
+            <div style={{ width: 7, height: 7, borderRadius: "50%", background: C.dim }} />
+            <span style={{ fontSize: 10, color: C.muted, letterSpacing: "0.1em", marginLeft: 8 }}>
+              TWELVEYE / ACME CRM / OVERVIEW · LATEST RUN
+            </span>
+            <span style={{ marginLeft: "auto", fontSize: 9, color: C.cyan, letterSpacing: "0.1em", display: "flex", alignItems: "center", gap: 6 }}>
+              <span style={{ display: "inline-block", width: 5, height: 5, borderRadius: "50%", background: C.cyan, boxShadow: `0 0 8px ${C.cyan}` }} />
+              COMPLETED · TODAY 06:00 UTC
+            </span>
+          </div>
+
+          {questions.map((q, qi) => (
+            <div key={qi} style={{ borderBottom: qi < questions.length - 1 ? `1px solid ${C.border}` : undefined }}>
+              {/* Question header */}
+              <div style={{
+                padding: "10px 16px", background: C.base,
+                borderBottom: `1px solid ${C.border}`,
+                display: "flex", alignItems: "center", gap: 12,
+              }}>
+                <span style={{ fontSize: 10, color: C.muted, letterSpacing: "0.1em", flexShrink: 0 }}>Q{qi + 1}</span>
+                <span style={{ fontSize: 13, color: C.text, fontFamily: F.sans, fontWeight: 500 }}>{q.text}</span>
+              </div>
+
+              {/* LLM rows */}
+              <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                <thead>
+                  <tr>
+                    {["PROVIDER", "MODEL", "MENTIONED", "SENTIMENT", "POSITION", "QUOTE"].map((h) => (
+                      <th key={h} style={{
+                        fontFamily: F.mono, fontSize: 9, color: C.muted, letterSpacing: "0.12em",
+                        padding: "7px 14px", textAlign: "left", fontWeight: 400,
+                        borderBottom: `1px solid ${C.border}`, background: C.base,
+                      }}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {q.responses.map((r, ri) => {
+                    const accent = r.mentioned ? C.cyan : C.dim;
+                    return (
+                      <tr key={r.llm} className="data-row" style={{
+                        borderBottom: ri < q.responses.length - 1 ? `1px solid ${C.border}` : undefined,
+                        transition: "background 150ms",
+                      }}>
+                        <td style={{ padding: "9px 14px", fontSize: 13, color: C.text, fontWeight: 500, borderLeft: `3px solid ${accent}` }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                            <span style={{ width: 6, height: 6, borderRadius: "50%", background: accent, display: "inline-block", flexShrink: 0 }} />
+                            {r.llm}
+                          </div>
+                        </td>
+                        <td style={{ padding: "9px 14px", fontSize: 10, color: C.muted, fontFamily: F.mono }}>{r.model}</td>
+                        <td style={{ padding: "9px 14px" }}>
+                          <span style={{
+                            fontSize: 9, letterSpacing: "0.08em", padding: "2px 6px",
+                            border: `1px solid ${r.mentioned ? C.cyan : C.dim}`,
+                            color: r.mentioned ? C.cyan : C.muted,
+                          }}>
+                            {r.mentioned ? "YES" : "NO"}
+                          </span>
+                        </td>
+                        <td style={{ padding: "9px 14px" }}>
+                          {r.sentiment
+                            ? <span style={{ fontSize: 10, color: sentColor(r.sentiment), border: `1px solid ${sentColor(r.sentiment)}`, padding: "2px 6px", letterSpacing: "0.08em" }}>{r.sentiment}</span>
+                            : <span style={{ fontSize: 10, color: C.dim }}>—</span>
+                          }
+                        </td>
+                        <td style={{ padding: "9px 14px", fontSize: 12, fontWeight: 700, color: r.pos ? C.lime : C.dim }}>
+                          {r.pos ?? "—"}
+                        </td>
+                        <td style={{ padding: "9px 14px", fontSize: 11, fontStyle: "italic", color: r.quote ? C.muted : C.dim, maxWidth: 340, fontFamily: F.sans }}>
+                          {r.quote ? `"${r.quote.substring(0, 72)}…"` : "—"}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ))}
+
+          {/* Footer hint */}
+          <div style={{ borderTop: `1px solid ${C.border}`, padding: "8px 16px", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <span style={{ fontSize: 9, color: C.muted, letterSpacing: "0.1em" }}>5 QUESTIONS · 4 LLMS · 20 RESPONSES TOTAL</span>
+            <span style={{ fontSize: 9, color: C.cyan, letterSpacing: "0.1em" }}>EXPORT PDF →</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 // ─── Score breakdown ──────────────────────────────────────────────────────────
 
 function ScoreBreakdown() {
@@ -705,7 +868,7 @@ function Pricing() {
                 ))}
               </div>
 
-              <Link href="/setup" style={{
+              <a href="#waitlist" style={{
                 display: "block", textAlign: "center", padding: "10px",
                 fontFamily: F.mono, fontSize: 12, fontWeight: 700, letterSpacing: "0.06em",
                 textDecoration: "none",
@@ -715,8 +878,8 @@ function Pricing() {
                 transition: "all 150ms ease",
                 boxShadow: plan.featured ? `0 0 20px ${C.cyan}40` : undefined,
               }}>
-                GET STARTED
-              </Link>
+                JOIN WAITLIST
+              </a>
             </div>
           ))}
         </div>
@@ -733,7 +896,7 @@ function Pricing() {
 
 function FinalCTA() {
   return (
-    <section style={{ borderTop: `1px solid ${C.border}`, position: "relative", overflow: "hidden" }}>
+    <section id="waitlist" style={{ borderTop: `1px solid ${C.border}`, position: "relative", overflow: "hidden" }}>
       <div aria-hidden="true" style={{
         position: "absolute", inset: 0, pointerEvents: "none",
         background: `radial-gradient(ellipse 60% 80% at 50% 100%, ${C.cyan}0A 0%, transparent 70%)`,
@@ -758,18 +921,9 @@ function FinalCTA() {
         <p style={{ fontFamily: F.sans, fontSize: 17, color: C.muted, marginBottom: 44 }}>
           Find out what they&apos;re saying — and start improving it.
         </p>
-        <Link href="/setup" className="cta-primary" style={{
-          display: "inline-block",
-          background: C.text, color: "#000",
-          padding: "14px 40px", fontFamily: F.mono, fontSize: 14,
-          fontWeight: 700, letterSpacing: "0.1em", textDecoration: "none",
-          boxShadow: `0 0 0 1px ${C.text}`,
-          transition: "opacity 150ms ease",
-        }}>
-          START FREE — NO CARD NEEDED
-        </Link>
+        <WaitlistForm style={{ maxWidth: 480, margin: "0 auto" }} />
         <div style={{ marginTop: 20, fontFamily: F.mono, fontSize: 9, color: C.dim, letterSpacing: "0.15em" }}>
-          SETUP IN UNDER 2 MINUTES
+          BE FIRST TO KNOW WHEN WE LAUNCH
         </div>
       </div>
     </section>
@@ -815,6 +969,7 @@ export default function LandingPage() {
         <Problem />
         <HowItWorks />
         <Features />
+        <SampleReport />
         <ScoreBreakdown />
         <Pricing />
         <FinalCTA />

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabaseBrowser } from "@/lib/supabase/client";
+import { getURL } from "@/lib/url";
 
 const FONT_MONO = "'JetBrains Mono', monospace";
 
@@ -41,11 +42,11 @@ export default function LoginPage() {
   const handleGoogle = async () => {
     setError(null);
     const supabase = getSupabaseBrowser();
-    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? window.location.origin;
-    const { error } = await supabase.auth.signInWithOAuth({
+    const { error, data } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: `${siteUrl}/auth/callback` },
+      options: { redirectTo: `${getURL()}auth/callback` },
     });
+    console.log("Google sign-in response:", { error, data });
     if (error) setError(error.message);
   };
 
