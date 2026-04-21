@@ -31,7 +31,11 @@ export async function middleware(request: NextRequest) {
     pathname === "/landing" ||
     pathname.startsWith("/auth") ||
     pathname.startsWith("/blog") ||
-    pathname === "/api/waitlist";
+    pathname.startsWith("/leaderboard") ||
+    pathname.startsWith("/share") ||
+    pathname.startsWith("/api/leaderboard") ||
+    pathname.startsWith("/api/admin") ||
+    pathname.startsWith("/api/share");
 
   // Redirect unauthenticated users to /login
   if (!user && !isPublic) {

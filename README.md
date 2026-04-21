@@ -122,6 +122,9 @@ To add a new LLM:
 | `AZURE_OPENAI_API_KEY` | Optional | Azure OpenAI key |
 | `AZURE_OPENAI_DEPLOYMENT` | Optional | Deployment name, e.g. `gpt-4o` |
 | `ENABLED_LLMS` | Optional | Comma-separated list to restrict active adapters |
+| `ANALYSER_AI` | Optional | AI used to parse responses: `openai`, `anthropic`, or `gemini`. Auto-detects if unset. |
+| `ANALYSER_ANTHROPIC_MODEL` | Optional | Override Anthropic model (default: `claude-haiku-4-5-20251001`) |
+| `ANALYSER_GEMINI_MODEL` | Optional | Override Gemini model (default: `gemini-2.0-flash`) |
 | `UNLIMITED_RUN_EMAILS` | Optional | Emails that bypass the 1-run-per-day limit |
 
 ---

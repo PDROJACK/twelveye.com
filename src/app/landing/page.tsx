@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { WaitlistForm } from "./WaitlistForm";
+
 
 // ─── Design tokens ────────────────────────────────────────────────────────────
 
@@ -212,7 +212,7 @@ function Nav() {
         </span>
       </div>
       <div style={{ display: "flex", gap: 32 }}>
-        {[["Features", "#features"], ["How it works", "#how-it-works"], ["Pricing", "#pricing"]].map(([label, href]) => (
+        {[["Features", "#features"], ["How it works", "#how-it-works"], ["Leaderboard", "/leaderboard"], ["Pricing", "#pricing"]].map(([label, href]) => (
           <a key={label} href={href} className="nav-link" style={{
             fontFamily: F.mono, fontSize: 11, color: C.muted,
             textDecoration: "none", letterSpacing: "0.06em",
@@ -222,14 +222,14 @@ function Nav() {
           </a>
         ))}
       </div>
-      <a href="#waitlist" className="cta-primary" style={{
+      <Link href="/login" className="cta-primary" style={{
         background: C.text, color: "#000", padding: "7px 18px",
         fontFamily: F.mono, fontSize: 11, fontWeight: 700,
         letterSpacing: "0.08em", textDecoration: "none",
         transition: "opacity 150ms ease",
       }}>
-        JOIN WAITLIST
-      </a>
+        TRY IT NOW →
+      </Link>
     </nav>
   );
 }
@@ -282,7 +282,14 @@ function Hero() {
           </p>
 
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <WaitlistForm style={{ width: 380 }} />
+            <Link href="/login" style={{
+              display: "inline-block", background: C.text, color: "#000",
+              padding: "11px 28px", fontFamily: F.mono, fontSize: 12,
+              fontWeight: 700, letterSpacing: "0.08em", textDecoration: "none",
+              whiteSpace: "nowrap", transition: "opacity 150ms ease",
+            }}>
+              TRY IT NOW →
+            </Link>
             <a href="#how-it-works" className="cta-glass glass-card" style={{
               display: "inline-block",
               border: `1px solid ${C.cyan}40`,
@@ -868,7 +875,7 @@ function Pricing() {
                 ))}
               </div>
 
-              <a href="#waitlist" style={{
+              <Link href="/login" style={{
                 display: "block", textAlign: "center", padding: "10px",
                 fontFamily: F.mono, fontSize: 12, fontWeight: 700, letterSpacing: "0.06em",
                 textDecoration: "none",
@@ -878,8 +885,8 @@ function Pricing() {
                 transition: "all 150ms ease",
                 boxShadow: plan.featured ? `0 0 20px ${C.cyan}40` : undefined,
               }}>
-                JOIN WAITLIST
-              </a>
+                TRY IT NOW →
+              </Link>
             </div>
           ))}
         </div>
@@ -921,9 +928,16 @@ function FinalCTA() {
         <p style={{ fontFamily: F.sans, fontSize: 17, color: C.muted, marginBottom: 44 }}>
           Find out what they&apos;re saying — and start improving it.
         </p>
-        <WaitlistForm style={{ maxWidth: 480, margin: "0 auto" }} />
+        <Link href="/login" style={{
+          display: "inline-block", background: C.text, color: "#000",
+          padding: "14px 36px", fontFamily: F.mono, fontSize: 13,
+          fontWeight: 700, letterSpacing: "0.08em", textDecoration: "none",
+          transition: "opacity 150ms ease",
+        }}>
+          TRY IT NOW →
+        </Link>
         <div style={{ marginTop: 20, fontFamily: F.mono, fontSize: 9, color: C.dim, letterSpacing: "0.15em" }}>
-          BE FIRST TO KNOW WHEN WE LAUNCH
+          7-DAY FREE TRIAL · NO CREDIT CARD REQUIRED
         </div>
       </div>
     </section>

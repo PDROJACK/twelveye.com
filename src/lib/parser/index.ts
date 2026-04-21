@@ -1,18 +1,15 @@
 import OpenAI from "openai";
+import Anthropic from "@anthropic-ai/sdk";
+import { GoogleGenerativeAI } from "@google/generative-ai";
 
-function getClient() {
-  return new OpenAI({
-    baseURL: process.env.AZURE_OPENAI_ENDPOINT,
-    apiKey: process.env.AZURE_OPENAI_API_KEY
-  });
-}
+// ── Types ─────────────────────────────────────────────────────────────────────
 
 export interface ParsedMention {
   brandMentioned: boolean;
-  hallucinationOverride: boolean; // true = parser said yes but indexOf guard said no
+  hallucinationOverride: boolean;
   sentiment: "positive" | "neutral" | "negative" | null;
-  position: number | null; // 1-indexed rank, null if not mentioned
-  quote: string | null; // exact sentence(s) mentioning the brand
+  position: number | null;
+  quote: string | null;
   competitorMentions: Array<{ name: string; position: number | null }>;
 }
 
@@ -24,37 +21,131 @@ interface ParserLLMOutput {
   competitor_mentions: Array<{ name: string; position: number | null }>;
 }
 
-// Hallucination guard: always verify brand_mentioned=true against raw text.
-// If indexOf fails, override to false and log a warning.
-// This is the final step — runs after the parser LLM responds.
+// ── Analyser selection ────────────────────────────────────────────────────────
+
+type AnalyserProvider = "openai" | "anthropic" | "gemini";
+
+/**
+ * Resolve which analyser AI to use.
+ *
+ * Priority:
+ *  1. ANALYSER_AI env var (explicit override)
+ *  2. First provider for which an API key is present (openai → anthropic → gemini)
+ *
+ * Throws if no usable provider is found.
+ */
+function resolveAnalyser(): AnalyserProvider {
+  const explicit = process.env.ANALYSER_AI?.toLowerCase().trim();
+
+  if (explicit) {
+    if (explicit !== "openai" && explicit !== "anthropic" && explicit !== "gemini") {
+      throw new Error(
+        `[parser] ANALYSER_AI="${explicit}" is not valid. Must be one of: openai, anthropic, gemini`
+      );
+    }
+
+    // Validate the key exists for the chosen provider
+    if (explicit === "openai" && !process.env.AZURE_OPENAI_API_KEY) {
+      throw new Error(
+        `[parser] ANALYSER_AI=openai but AZURE_OPENAI_API_KEY is not set`
+      );
+    }
+    if (explicit === "anthropic" && !process.env.ANTHROPIC_API_KEY) {
+      throw new Error(
+        `[parser] ANALYSER_AI=anthropic but ANTHROPIC_API_KEY is not set`
+      );
+    }
+    if (explicit === "gemini" && !process.env.GEMINI_API_KEY) {
+      throw new Error(
+        `[parser] ANALYSER_AI=gemini but GEMINI_API_KEY is not set`
+      );
+    }
+
+    return explicit;
+  }
+
+  // Auto-detect: first provider with a key
+  if (process.env.AZURE_OPENAI_API_KEY) return "openai";
+  if (process.env.ANTHROPIC_API_KEY)    return "anthropic";
+  if (process.env.GEMINI_API_KEY)       return "gemini";
+
+  throw new Error(
+    `[parser] No analyser AI available. Set ANALYSER_AI and provide the matching API key ` +
+    `(AZURE_OPENAI_API_KEY, ANTHROPIC_API_KEY, or GEMINI_API_KEY).`
+  );
+}
+
+// ── Analyser backends ─────────────────────────────────────────────────────────
+
+async function analyseWithOpenAI(prompt: string): Promise<string> {
+  const client = new OpenAI({
+    baseURL: process.env.AZURE_OPENAI_ENDPOINT,
+    apiKey:  process.env.AZURE_OPENAI_API_KEY,
+    defaultHeaders: { "api-key": process.env.AZURE_OPENAI_API_KEY },
+  });
+  const res = await client.chat.completions.create({
+    model: process.env.AZURE_OPENAI_DEPLOYMENT ?? "gpt-4o",
+    messages: [{ role: "user", content: prompt }],
+    temperature: 0,
+    response_format: { type: "json_object" },
+  });
+  return res.choices[0]?.message?.content ?? "{}";
+}
+
+async function analyseWithAnthropic(prompt: string): Promise<string> {
+  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+  const res = await client.messages.create({
+    model: process.env.ANALYSER_ANTHROPIC_MODEL ?? "claude-haiku-4-5-20251001",
+    max_tokens: 1024,
+    messages: [{ role: "user", content: prompt }],
+  });
+  const block = res.content[0];
+  return block?.type === "text" ? block.text : "{}";
+}
+
+async function analyseWithGemini(prompt: string): Promise<string> {
+  const genai = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
+  const model = genai.getGenerativeModel({
+    model: process.env.ANALYSER_GEMINI_MODEL ?? "gemini-2.0-flash",
+    generationConfig: { responseMimeType: "application/json", temperature: 0 },
+  });
+  const res = await model.generateContent(prompt);
+  return res.response.text();
+}
+
+async function callAnalyser(prompt: string): Promise<string> {
+  const provider = resolveAnalyser();
+  console.log(`[parser] using analyser: ${provider}`);
+  switch (provider) {
+    case "openai":    return analyseWithOpenAI(prompt);
+    case "anthropic": return analyseWithAnthropic(prompt);
+    case "gemini":    return analyseWithGemini(prompt);
+  }
+}
+
+// ── Hallucination guard ───────────────────────────────────────────────────────
+
 function applyHallucinationGuard(
   parserOutput: ParserLLMOutput,
-  cleanText: string, // preprocessed by adapter (citations stripped, markdown stripped)
+  cleanText: string,
   brandName: string
 ): { brandMentioned: boolean; hallucinationOverride: boolean } {
   if (!parserOutput.brand_mentioned) {
     return { brandMentioned: false, hallucinationOverride: false };
   }
-
-  const mentionedInRaw = cleanText
-    .toLowerCase()
-    .includes(brandName.toLowerCase());
-
-  if (!mentionedInRaw) {
-    console.warn("[parser] hallucination_detected", {
-      brandName,
-      parserSaidMentioned: true,
-      indexOfResult: false,
-    });
+  const mentioned = cleanText.toLowerCase().includes(brandName.toLowerCase());
+  if (!mentioned) {
+    console.warn("[parser] hallucination_detected", { brandName });
     return { brandMentioned: false, hallucinationOverride: true };
   }
-
   return { brandMentioned: true, hallucinationOverride: false };
 }
 
+// ── Main export ───────────────────────────────────────────────────────────────
+
 export async function extractMentions(
   rawText: string,
-  cleanText: string, // preprocessed by adapter — used for hallucination guard
+  cleanText: string,
   brandName: string,
   competitorNames: string[]
 ): Promise<ParsedMention> {
@@ -72,47 +163,38 @@ Return a JSON object (no markdown, no explanation) with exactly these fields:
 {
   "brand_mentioned": boolean,
   "sentiment": "positive" | "neutral" | "negative" | null,
-  "position": number | null,  // 1-indexed rank where brand appears among mentioned entities; null if not mentioned
-  "quote": string | null,     // exact sentence(s) mentioning the brand; null if not mentioned
-  "competitor_mentions": [{ "name": string, "position": number | null }]  // only competitors that appear
+  "position": number | null,
+  "quote": string | null,
+  "competitor_mentions": [{ "name": string, "position": number | null }]
 }`;
 
-  const response = await getClient().chat.completions.create({
-    model: process.env.AZURE_OPENAI_DEPLOYMENT ?? "gpt-4.1",
-    messages: [{ role: "user", content: prompt }],
-    temperature: 0,
-    response_format: { type: "json_object" },
-  });
-
-  const content = response.choices[0]?.message?.content ?? "{}";
-  let parserOutput: ParserLLMOutput;
-
+  let content: string;
   try {
-    parserOutput = JSON.parse(content) as ParserLLMOutput;
-  } catch {
-    console.error("[parser] failed to parse LLM output", { content });
-    parserOutput = {
-      brand_mentioned: false,
-      sentiment: null,
-      position: null,
-      quote: null,
-      competitor_mentions: [],
-    };
+    content = await callAnalyser(prompt);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[parser] analyser call failed:", msg);
+    throw err; // propagate — run/route.ts will catch and log
   }
 
-  // Apply hallucination guard as the final step before returning
-  const { brandMentioned, hallucinationOverride } = applyHallucinationGuard(
-    parserOutput,
-    cleanText,
-    brandName
-  );
+  // Strip markdown code fences if any model wraps its JSON
+  const jsonMatch = content.match(/\{[\s\S]*\}/);
+  let parserOutput: ParserLLMOutput;
+  try {
+    parserOutput = JSON.parse(jsonMatch?.[0] ?? content) as ParserLLMOutput;
+  } catch {
+    console.error("[parser] failed to parse analyser output", { content });
+    parserOutput = { brand_mentioned: false, sentiment: null, position: null, quote: null, competitor_mentions: [] };
+  }
+
+  const { brandMentioned, hallucinationOverride } = applyHallucinationGuard(parserOutput, cleanText, brandName);
 
   return {
     brandMentioned,
     hallucinationOverride,
-    sentiment: brandMentioned ? (parserOutput.sentiment ?? null) : null,
-    position: brandMentioned ? (parserOutput.position ?? null) : null,
-    quote: brandMentioned ? (parserOutput.quote ?? null) : null,
-    competitorMentions: parserOutput.competitor_mentions ?? [],
+    sentiment:           brandMentioned ? (parserOutput.sentiment ?? null) : null,
+    position:            brandMentioned ? (parserOutput.position ?? null)  : null,
+    quote:               brandMentioned ? (parserOutput.quote ?? null)     : null,
+    competitorMentions:  parserOutput.competitor_mentions ?? [],
   };
 }
